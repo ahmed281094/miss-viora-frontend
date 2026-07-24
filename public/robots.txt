@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://missviora.com/sitemap.xml
