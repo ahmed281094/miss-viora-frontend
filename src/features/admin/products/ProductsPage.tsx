@@ -1,9 +1,10 @@
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Edit3, Trash2, Search, CheckCircle2, Eye } from 'lucide-react'
+import { Plus, Edit3, Trash2, Search, CheckCircle2, Eye, X } from 'lucide-react'
 import { productSchema, type ProductFormValues } from './schema'
 import { useProducts, useDeleteProduct, useCreateProduct, useUpdateProduct, useUploadProductImage } from './hooks'
+import { useCategories } from '../categories/hooks'
 import type { Product } from './types'
 import { ConfirmationModal } from '../../../components/ConfirmationModal'
 import { LoadingState } from '../../../shared/components/LoadingState'
@@ -48,12 +49,14 @@ type ModalMode = 'create' | 'edit'
   const [confirmationProduct, setConfirmationProduct] = useState<Product | null>(null)
 
   const productsQuery = useProducts({ page, limit: 10, search })
+  const categoriesQuery = useCategories()
   const createMutation = useCreateProduct()
   const updateMutation = useUpdateProduct()
   const deleteMutation = useDeleteProduct()
   const uploadMutation = useUploadProductImage()
 
   const products = productsQuery.data?.data.products ?? []
+  const categories = categoriesQuery.data?.data ?? []
   const pagination = productsQuery.data?.data.pagination
   const totalPages = pagination?.pages ?? 1
 
@@ -141,18 +144,31 @@ type ModalMode = 'create' | 'edit'
     const uploaded: string[] = []
     const previews: string[] = []
 
-    for (const file of Array.from(files)) {
-      const formData = new FormData()
-      formData.append('file', file)
-      const response = await uploadMutation.mutateAsync(formData)
-      uploaded.push(response.data.url)
-      previews.push(response.data.url)
-    }
+    try {
+      for (const file of Array.from(files)) {
+        const formData = new FormData()
+        formData.append('image', file)
+        const response = await uploadMutation.mutateAsync(formData)
+        uploaded.push(response.data.imageUrl)
+        previews.push(response.data.imageUrl)
+      }
 
-    const nextImages = [...uploadedImages, ...uploaded]
-    setUploadedImages(nextImages)
-    setImagePreviews((current) => [...current, ...previews])
-    setValue('images', nextImages)
+      const nextImages = [...uploadedImages, ...uploaded]
+      setUploadedImages(nextImages)
+      setImagePreviews((current) => [...current, ...previews])
+      setValue('images', nextImages)
+    } catch {
+      // Upload failed — error is tracked by uploadMutation.isError.
+      // Do not add invalid image URLs to the form.
+    }
+  }
+
+  const handleRemoveImage = (index: number) => {
+    const nextUploaded = uploadedImages.filter((_, i) => i !== index)
+    const nextPreviews = imagePreviews.filter((_, i) => i !== index)
+    setUploadedImages(nextUploaded)
+    setImagePreviews(nextPreviews)
+    setValue('images', nextUploaded)
   }
 
   const onSubmit = async (values: ProductFormValues) => {
@@ -480,12 +496,31 @@ type ModalMode = 'create' | 'edit'
                     <label className="block text-sm font-medium text-slate-700" htmlFor="categoryId">
                       Category
                     </label>
-                    <input
+                    <select
                       id="categoryId"
-                      type="text"
                       {...register('categoryId')}
-                      className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-                    />
+                      disabled={categoriesQuery.isLoading || categories.length === 0}
+                      className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      {categoriesQuery.isLoading ? (
+                        <option value="" disabled>
+                          Loading categories...
+                        </option>
+                      ) : categories.length === 0 ? (
+                        <option value="" disabled>
+                          No categories available
+                        </option>
+                      ) : (
+                        <>
+                          <option value="">Select a category</option>
+                          {categories.map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.name}
+                            </option>
+                          ))}
+                        </>
+                      )}
+                    </select>
                     {errors.categoryId ? <p className="text-sm text-rose-600">{errors.categoryId.message}</p> : null}
 
                     <label className="block text-sm font-medium text-slate-700" htmlFor="sizes">
@@ -542,8 +577,15 @@ type ModalMode = 'create' | 'edit'
                     {imagePreviews.length > 0 ? (
                       <div className="grid gap-3 sm:grid-cols-3">
                         {imagePreviews.map((src, index) => (
-                          <div key={index} className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+                          <div key={index} className="relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
                             <img src={src} alt={`preview-${index}`} className="h-24 w-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(index)}
+                              className="absolute top-1 right-1 rounded-full bg-slate-800/70 p-1 text-white hover:bg-slate-900/70"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
                           </div>
                         ))}
                       </div>

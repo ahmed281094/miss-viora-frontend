@@ -36,7 +36,7 @@ export async function deleteProduct(id: string): Promise<ProductResponse> {
 }
 
 export async function uploadProductImage(formData: FormData): Promise<UploadResponse> {
-  const response = await api.post<UploadResponse>('/upload', formData, {
+  const response = await api.post<UploadResponse>('/upload/products', formData, {
     headers: {
       'Content-Type': 'multipart/form-data',
     },

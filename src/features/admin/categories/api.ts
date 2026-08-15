@@ -31,7 +31,7 @@ export async function deleteCategory(id: string): Promise<CategoryResponse> {
 }
 
 export async function uploadCategoryImage(formData: FormData): Promise<UploadResponse> {
-  const response = await api.post<UploadResponse>('/upload', formData, {
+  const response = await api.post<UploadResponse>('/upload/categories', formData, {
     headers: {
       'Content-Type': 'multipart/form-data',
     },

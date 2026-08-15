@@ -95,13 +95,18 @@ type ModalMode = 'create' | 'edit'
     }
 
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('image', file)
 
-    const uploadResponse = await uploadMutation.mutateAsync(formData)
-    const imageUrl = uploadResponse.data.url
-    setFormImageUrl(imageUrl)
-    setValue('image', imageUrl)
-    setImagePreview(imageUrl)
+    try {
+      const uploadResponse = await uploadMutation.mutateAsync(formData)
+      const imageUrl = uploadResponse.data.imageUrl
+      setFormImageUrl(imageUrl)
+      setValue('image', imageUrl)
+      setImagePreview(imageUrl)
+    } catch {
+      // Upload failed — error is tracked by uploadMutation.isError.
+      // Do not leave invalid image URLs in the form.
+    }
   }
 
   const onSubmit = async (values: CategoryFormValues) => {

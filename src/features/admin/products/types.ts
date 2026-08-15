@@ -51,7 +51,7 @@ export type UploadResponse = {
   success: boolean
   message: string
   data: {
-    url: string
+    imageUrl: string
   }
 }
 
